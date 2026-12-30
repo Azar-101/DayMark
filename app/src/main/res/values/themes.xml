@@ -1,0 +1,12 @@
+<resources>
+    <style name="Theme.DayMark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#0E1012</item>
+        <item name="android:statusBarColor">#0E1012</item>
+        <item name="android:navigationBarColor">#0E1012</item>
+    </style>
+
+    <style name="Theme.DayMark.Alarm" parent="Theme.DayMark">
+        <item name="android:windowShowWallpaper">false</item>
+        <item name="android:windowBackground">#0E1012</item>
+    </style>
+</resources>

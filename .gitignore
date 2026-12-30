@@ -1,0 +1,32 @@
+# Gradle & build outputs
+.gradle/
+build/
+app/build/
+captures/
+*.apk
+*.aab
+*.ap_
+*.dex
+app/release/
+
+# Local SDK configuration & machine-specific files
+local.properties
+*.iml
+.idea/
+.DS_Store
+Thumbs.db
+*.log
+
+# Signing keys & secrets — NEVER commit
+*.jks
+*.keystore
+*.p12
+*.pem
+keystore.properties
+google-services.json
+
+# Kotlin / Room / Profiler artifacts
+.kotlin/
+*.hprof
+.externalNativeBuild/
+.cxx/
