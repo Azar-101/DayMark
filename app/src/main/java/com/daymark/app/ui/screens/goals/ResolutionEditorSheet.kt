@@ -179,7 +179,7 @@ fun ResolutionEditorSheet(
             if (type != ResolutionType.MILESTONE) {
                 OutlinedTextField(
                     value = targetText,
-                    onValueChange = { input -> targetText = input.filter { it.isDigit() }.take(5) },
+                    onValueChange = { input -> targetText = input.filter { it.isDigit() }.take(9) },
                     label = {
                         Text(
                             if (type == ResolutionType.LINKED_HABIT) {

@@ -645,7 +645,9 @@ class DayMarkRepository(
         database.withTransaction {
             val existing = resolutionDao.getResolutionById(resolutionId) ?: return@withTransaction
             if (existing.isArchived) return@withTransaction
-            val next = (existing.currentCount + delta).coerceAtLeast(0)
+            val next = (existing.currentCount.toLong() + delta.toLong())
+                .coerceIn(0L, Int.MAX_VALUE.toLong())
+                .toInt()
             resolutionDao.updateResolution(existing.copy(currentCount = next))
         }
     }

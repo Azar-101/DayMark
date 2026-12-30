@@ -1,8 +1,8 @@
 # DayMark
 
-### **[Download DayMark v1.0.0 APK](https://github.com/Azar-101/DayMark/releases/download/v1.0.0/DayMark-v1.0.0.apk)**
+### **[Download DayMark v1.0.1 APK](https://github.com/Azar-101/DayMark/releases/download/v1.0.1/DayMark-v1.0.1.apk)**
 
-Direct link: https://github.com/Azar-101/DayMark/releases/download/v1.0.0/DayMark-v1.0.0.apk · [Release Notes (`v1.0.0`)](https://github.com/Azar-101/DayMark/releases/tag/v1.0.0)
+Direct link: https://github.com/Azar-101/DayMark/releases/download/v1.0.1/DayMark-v1.0.1.apk · [Release Notes (`v1.0.1`)](https://github.com/Azar-101/DayMark/releases/tag/v1.0.1)
 
 An **offline-first** Android routine, daily checklist, and yearly resolution tracker built with **Kotlin, Jetpack Compose (Material 3), Room (SQLite), Coroutines/Flow, WorkManager, and MVVM**.
 

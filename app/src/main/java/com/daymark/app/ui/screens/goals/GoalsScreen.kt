@@ -22,6 +22,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Archive
@@ -55,10 +56,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.text.NumberFormat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.daymark.app.data.local.entity.ResolutionMilestoneEntity
 import com.daymark.app.data.local.entity.ResolutionType
@@ -314,8 +318,7 @@ fun GoalsScreen(
                         item = item,
                         readOnly = uiState.isYearArchived || item.entity.isArchived,
                         onEdit = { viewModel.openEditSheet(item.entity) },
-                        onIncrement = { viewModel.adjustCount(item.entity.id, +1) },
-                        onDecrement = { viewModel.adjustCount(item.entity.id, -1) },
+                        onAdjustCount = { delta -> viewModel.adjustCount(item.entity.id, delta) },
                         onAddMilestone = { title -> viewModel.addMilestone(item.entity.id, title) },
                         onToggleMilestone = viewModel::toggleMilestone,
                         onDeleteMilestone = viewModel::deleteMilestone
@@ -368,14 +371,15 @@ private fun ResolutionCard(
     item: ResolutionCardItem,
     readOnly: Boolean,
     onEdit: () -> Unit,
-    onIncrement: () -> Unit,
-    onDecrement: () -> Unit,
+    onAdjustCount: (Int) -> Unit,
     onAddMilestone: (String) -> Unit,
     onToggleMilestone: (ResolutionMilestoneEntity) -> Unit,
     onDeleteMilestone: (ResolutionMilestoneEntity) -> Unit
 ) {
     val haptics = LocalHapticFeedback.current
     var newMilestoneText by remember(item.entity.id) { mutableStateOf("") }
+    var showCustomAmountDialog by remember(item.entity.id) { mutableStateOf(false) }
+    val numberFormat = remember { NumberFormat.getIntegerInstance() }
 
     val (pacingLabel, pacingBg, pacingColor) = when (item.pacing) {
         PacingStatus.COMPLETED -> Triple("Completed", EmeraldContainer, EmeraldPrimary)
@@ -472,11 +476,11 @@ private fun ResolutionCard(
                 Spacer(modifier = Modifier.width(12.dp))
 
                 Text(
-                    text = "${item.currentProgress}/${item.effectiveTarget}",
+                    text = "${numberFormat.format(item.currentProgress)} / ${numberFormat.format(item.effectiveTarget)}",
                     style = TabularTextStyle.copy(
                         color = if (item.pacing == PacingStatus.COMPLETED) EmeraldPrimary else TextPrimary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp
+                        fontSize = 15.sp
                     )
                 )
             }
@@ -507,11 +511,11 @@ private fun ResolutionCard(
                                     .size(40.dp)
                                     .clickable {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onDecrement()
+                                        onAdjustCount(-1)
                                     }
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
-                                    Icon(Icons.Rounded.Remove, contentDescription = "Decrement", tint = TextSecondary, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Rounded.Remove, contentDescription = "Decrement by 1", tint = TextSecondary, modifier = Modifier.size(18.dp))
                                 }
                             }
                             Surface(
@@ -522,7 +526,7 @@ private fun ResolutionCard(
                                     .height(40.dp)
                                     .clickable {
                                         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        onIncrement()
+                                        onAdjustCount(+1)
                                     }
                             ) {
                                 Row(
@@ -540,6 +544,46 @@ private fun ResolutionCard(
                                     )
                                 }
                             }
+                            Surface(
+                                color = SlateSurfaceHigh,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, HairlineBorder),
+                                modifier = Modifier
+                                    .height(40.dp)
+                                    .clickable {
+                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        showCustomAmountDialog = true
+                                    }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        text = "+ Amount",
+                                        style = MaterialTheme.typography.labelLarge.copy(
+                                            color = TextPrimary,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 13.sp
+                                        )
+                                    )
+                                }
+                            }
+                        }
+
+                        if (showCustomAmountDialog) {
+                            CustomAmountDialog(
+                                title = item.entity.title,
+                                currentFormatted = numberFormat.format(item.currentProgress),
+                                targetFormatted = numberFormat.format(item.effectiveTarget),
+                                onDismiss = { showCustomAmountDialog = false },
+                                onConfirm = { delta ->
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    onAdjustCount(delta)
+                                    showCustomAmountDialog = false
+                                }
+                            )
                         }
                     }
                 }
@@ -658,4 +702,193 @@ private fun ResolutionCard(
             }
         }
     }
+}
+
+@Composable
+private fun CustomAmountDialog(
+    title: String,
+    currentFormatted: String,
+    targetFormatted: String,
+    onDismiss: () -> Unit,
+    onConfirm: (delta: Int) -> Unit
+) {
+    var amountText by remember { mutableStateOf("") }
+    var isSubtract by remember { mutableStateOf(false) }
+    val parsedAmount = amountText.toIntOrNull()?.takeIf { it > 0 }
+    val presets = listOf(10, 100, 500, 1000, 5000)
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = SlateSurface,
+        title = {
+            Column {
+                Text(
+                    text = "Update Progress",
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "$title ($currentFormatted / $targetFormatted)",
+                    color = TextSecondary,
+                    style = TabularTextStyle.copy(fontSize = 12.sp),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                // Add / Subtract Toggle
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf(false to "Add (+)", true to "Subtract (−)").forEach { (subtract, label) ->
+                        val selected = isSubtract == subtract
+                        Surface(
+                            color = if (selected) {
+                                if (subtract) AmberContainer else EmeraldContainer
+                            } else {
+                                SlateSurfaceHigh
+                            },
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) {
+                                    (if (subtract) AmberAccent else EmeraldPrimary).copy(alpha = 0.6f)
+                                } else {
+                                    HairlineBorder
+                                }
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(38.dp)
+                                .clickable { isSubtract = subtract }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelLarge.copy(
+                                        color = if (selected) {
+                                            if (subtract) AmberAccent else EmeraldPrimary
+                                        } else {
+                                            TextSecondary
+                                        },
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 13.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Custom Numeric Input (supports up to 9 digits — e.g. ₹1,00,000+)
+                OutlinedTextField(
+                    value = amountText,
+                    onValueChange = { input -> amountText = input.filter { it.isDigit() }.take(9) },
+                    label = { Text("Amount") },
+                    placeholder = { Text("e.g., 5000") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = if (isSubtract) AmberAccent else EmeraldPrimary,
+                        unfocusedBorderColor = HairlineBorder,
+                        focusedLabelColor = if (isSubtract) AmberAccent else EmeraldPrimary,
+                        unfocusedLabelColor = TextSecondary,
+                        focusedTextColor = TextPrimary,
+                        unfocusedTextColor = TextPrimary,
+                        cursorColor = EmeraldPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                // Quick Preset Chips (row wrap into 2 compact rows)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presets.take(3).forEach { value ->
+                        Surface(
+                            color = SlateSurfaceHigh,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { amountText = value.toString() }
+                        ) {
+                            Text(
+                                text = (if (isSubtract) "−" else "+") + value.toString(),
+                                style = TabularTextStyle.copy(
+                                    color = TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 7.dp, horizontal = 6.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    presets.drop(3).forEach { value ->
+                        Surface(
+                            color = SlateSurfaceHigh,
+                            shape = RoundedCornerShape(8.dp),
+                            border = BorderStroke(1.dp, HairlineBorder),
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable { amountText = value.toString() }
+                        ) {
+                            Text(
+                                text = (if (isSubtract) "−" else "+") + NumberFormat.getIntegerInstance().format(value),
+                                style = TabularTextStyle.copy(
+                                    color = TextPrimary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 7.dp, horizontal = 6.dp),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = parsedAmount != null,
+                onClick = {
+                    parsedAmount?.let { amount ->
+                        onConfirm(if (isSubtract) -amount else amount)
+                    }
+                }
+            ) {
+                Text(
+                    text = if (isSubtract) "Subtract" else "Add",
+                    color = when {
+                        parsedAmount == null -> MutedSlate
+                        isSubtract -> AmberAccent
+                        else -> EmeraldPrimary
+                    },
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = TextSecondary)
+            }
+        }
+    )
 }
